@@ -99,13 +99,25 @@ if (build.status !== 0) {
   process.exit(1);
 }
 
+const owner = REPO.split('/')[0];
+const repoName = REPO.split('/')[1];
+let repoId = project.link?.repoId;
+if (!repoId) {
+  const gh = await api(`/v1/integrations/github/repos/${owner}/${repoName}`);
+  repoId = gh.data?.id;
+}
+if (!repoId) {
+  console.error('No se pudo obtener el repoId de GitHub desde Vercel.');
+  process.exit(1);
+}
+
 const deploy = await api(`/v13/deployments?forceNew=1&skipAutoDetectionConfirmation=1`, {
   method: 'POST',
   body: JSON.stringify({
     name: PROJECT_NAME,
     projectId,
     target: 'production',
-    gitSource: { type: 'github', repo: REPO, ref: 'main' }
+    gitSource: { type: 'github', repoId, ref: 'main' }
   })
 });
 if (deploy.status >= 400 || !deploy.data?.id) {
