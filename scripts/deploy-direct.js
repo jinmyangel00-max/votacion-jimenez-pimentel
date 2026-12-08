@@ -106,7 +106,7 @@ for (const f of files) {
 
 const dep = await api('/v13/deployments?skipAutoDetectionConfirmation=1', {
   method: 'POST',
-  body: JSON.stringify({ name: NAME, projectId: proj.id, target: 'production', files: up })
+  body: JSON.stringify({ name: NAME, target: 'production', files: up })
 });
 console.log('Deploy:', dep.s, dep.d.url || dep.d.id || dep.d?.error?.message || '');
 if (dep.s >= 400 || !dep.d?.id) { console.log(JSON.stringify(dep.d).slice(0, 600)); process.exit(1); }
