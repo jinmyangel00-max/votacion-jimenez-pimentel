@@ -427,7 +427,6 @@ export default function VoterPage() {
             {lists.map((list, index) => {
               const isSelected = selectedId === list.id;
               const mayor = list.candidates.find((candidate) => /alcalde/i.test(candidate.role) && !/vice/i.test(candidate.role));
-              const others = list.candidates.filter((candidate) => candidate !== mayor && candidate.name);
               return (
                 <button
                   key={list.id}
@@ -468,17 +467,13 @@ export default function VoterPage() {
                     )}
                     {list.slogan && <span className="slogan">“{list.slogan}”</span>}
                     <span className="cands">
-                      {mayor?.name && (
+                      {mayor?.name ? (
                         <span>
                           <em>{mayor.role}:</em> {mayor.name}
                         </span>
+                      ) : (
+                        <span style={{ color: '#7fa393' }}>Candidato por confirmar</span>
                       )}
-                      {others.map((candidate, candidateIndex) => (
-                        <span key={`${candidate.role}-${candidateIndex}`}>
-                          <em>{candidate.role}:</em> {candidate.name}
-                        </span>
-                      ))}
-                      {!list.candidates.some((candidate) => candidate.name) && <span style={{ color: '#7fa393' }}>Candidatos por confirmar</span>}
                     </span>
                   </span>
                   <span className="future-check">
@@ -543,8 +538,8 @@ export default function VoterPage() {
               </div>
               {selected.slogan && <p style={{ color: '#9fd8c8', fontStyle: 'italic' }}>“{selected.slogan}”</p>}
               <ul>
-                {selected.candidates
-                  .filter((candidate) => candidate.name)
+                {[selected.candidates.find((c) => /alcalde/i.test(c.role) && !/vice/i.test(c.role)) || selected.candidates.find((c) => c.name)]
+                  .filter(Boolean)
                   .map((candidate, index) => (
                     <li key={`${candidate.role}-${index}`}>
                       <span>{candidate.role}</span>
