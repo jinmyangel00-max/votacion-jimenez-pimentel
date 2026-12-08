@@ -66,16 +66,20 @@ const wanted = [
   { key: 'ADMIN_SESSION_SECRET', value: sessionSecret }
 ];
 const current = await api(`/v9/projects/${projectId}/env`);
-const existing = new Set((current.data?.envs || []).map((e) => e.key));
+const existingEnvs = current.data?.envs || [];
+const existingKeys = new Set(existingEnvs.map((e) => e.key));
 
 for (const item of wanted) {
-  if (existing.has(item.key)) {
+  if (existingKeys.has(item.key)) {
+    const envId = existingEnvs.find((e) => e.key === item.key)?.id;
     console.log(`Variable ${item.key}: ya existe, se actualiza.`);
-    const upd = await api(`/v9/projects/${projectId}/env/${item.key}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ value: item.value, target: ['production', 'preview', 'development'] })
-    });
-    if (upd.status >= 400) console.error('  aviso:', upd.data?.error?.message || upd.status);
+    if (envId) {
+      const upd = await api(`/v9/projects/${projectId}/env/${envId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ value: item.value, target: ['production', 'preview', 'development'] })
+      });
+      if (upd.status >= 400) console.error('  aviso:', upd.data?.error?.message || upd.status);
+    }
   } else {
     const add = await api(`/v10/projects/${projectId}/env`, {
       method: 'POST',
@@ -111,11 +115,10 @@ if (!repoId) {
   process.exit(1);
 }
 
-const deploy = await api(`/v13/deployments?forceNew=1&skipAutoDetectionConfirmation=1`, {
+const deploy = await api(`/v13/deployments/${projectId}?forceNew=1&skipAutoDetectionConfirmation=1`, {
   method: 'POST',
   body: JSON.stringify({
     name: PROJECT_NAME,
-    projectId,
     target: 'production',
     gitSource: { type: 'github', repoId, ref: 'main' }
   })
