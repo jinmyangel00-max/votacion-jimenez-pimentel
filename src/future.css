@@ -209,6 +209,16 @@
   background: linear-gradient(150deg, var(--list-color, #0e5a4b), color-mix(in srgb, var(--list-color, #0e5a4b) 60%, #000));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 16px rgba(0,0,0,.4);
 }
+.future-photo { position: relative; width: 84px; height: 84px; flex: none; }
+.future-photo img { width: 84px; height: 84px; object-fit: cover; border-radius: 16px; display: block; border: 2px solid rgba(246,242,233,.85); box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+.future-photo-fallback { width: 84px; height: 84px; border-radius: 16px; display: grid; place-items: center; color: #fff; font-family: Georgia, serif; font-size: 26px; font-weight: 700; border: 2px solid rgba(246,242,233,.85); box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+.future-photo-num { position: absolute; right: -8px; bottom: -8px; min-width: 30px; height: 30px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px; border: 2px solid #f6f2e9; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+.future-badges { margin-top: 4px; }
+.future-badge-num { display: inline-block; color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .08em; padding: 4px 11px; border-radius: 999px; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+.future-symbol img { height: 46px; width: auto; max-width: 120px; object-fit: contain; display: block; margin-top: 6px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); }
+.future-review-head { display: flex; gap: 16px; align-items: flex-start; margin-top: 12px; }
+.future-review-photo { position: relative; width: 92px; height: 92px; flex: none; }
+.future-review-photo img { width: 92px; height: 92px; object-fit: cover; border-radius: 16px; display: block; border: 2px solid rgba(246,242,233,.85); }
 .future-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .future-info b { font-size: 17px; color: #f6f2e9; }
 .future-info .slogan { color: #9fd8c8; font-size: 13px; font-style: italic; }
@@ -281,3 +291,9 @@
 @media (prefers-reduced-motion: reduce) {
   .future-scanline, .cb-mote, .future-success .ring-wrap::before, .future-success .ring-wrap::after { animation: none !important; }
 }
+@media (max-width: 640px) {
+  .future-photo, .future-photo img, .future-photo-fallback { width: 68px; height: 68px; }
+  .future-review-photo, .future-review-photo img { width: 74px; height: 74px; }
+  .candidate-row-photo { grid-template-columns: 1fr; }
+}
+

@@ -1,11 +1,48 @@
 import { useEffect, useState } from 'react';
-import { Check, ListChecks, Plus, Save, Trash2 } from 'lucide-react';
+import { Camera, Check, ImagePlus, ListChecks, Plus, Save, Trash2 } from 'lucide-react';
 import { api } from '../../api.js';
 import { useToast } from '../../components/Toast.jsx';
 import Notice from '../../components/Notice.jsx';
 import Spinner from '../../components/Spinner.jsx';
 
 const COLOR_PRESETS = ['#2F6FED', '#D64545', '#1F9D63', '#E08A1E', '#7C3AED', '#0891B2', '#C026D3', '#4B5563'];
+
+/* Lee una imagen, la recorta cuadrada (para fotos) o la ajusta (para símbolos) y devuelve dataURL JPEG/PNG. */
+function processImage(file, { square = false, max = 480 } = {}) {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) return reject(new Error('El archivo debe ser una imagen.'));
+    if (file.size > 8 * 1024 * 1024) return reject(new Error('La imagen supera los 8 MB.'));
+    const reader = new FileReader();
+    reader.onload = () => {
+      const image = new Image();
+      image.onload = () => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (square) {
+          const side = Math.min(image.width, image.height);
+          const size = Math.min(side, max);
+          canvas.width = size;
+          canvas.height = size;
+          const sx = (image.width - side) / 2;
+          const sy = (image.height - side) / 2;
+          ctx.drawImage(image, sx, sy, side, side, 0, 0, size, size);
+          resolve(canvas.toDataURL('image/jpeg', 0.88));
+        } else {
+          const scale = Math.min(1, max / Math.max(image.width, image.height));
+          canvas.width = Math.max(1, Math.round(image.width * scale));
+          canvas.height = Math.max(1, Math.round(image.height * scale));
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const isPng = file.type === 'image/png';
+          resolve(canvas.toDataURL(isPng ? 'image/png' : 'image/jpeg', 0.92));
+        }
+      };
+      image.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      image.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function Lists() {
   const [lists, setLists] = useState([]);
@@ -68,6 +105,26 @@ export default function Lists() {
     );
   }
 
+  async function handleCandidatePhoto(listIndex, candidateIndex, file) {
+    if (!file) return;
+    try {
+      const photo = await processImage(file, { square: true, max: 420 });
+      updateCandidate(listIndex, candidateIndex, { photo });
+    } catch (err) {
+      toast.error('No se pudo subir la foto', err.message);
+    }
+  }
+
+  async function handleSymbol(listIndex, file) {
+    if (!file) return;
+    try {
+      const symbol = await processImage(file, { square: false, max: 360 });
+      update(listIndex, { symbol });
+    } catch (err) {
+      toast.error('No se pudo subir el símbolo', err.message);
+    }
+  }
+
   async function saveList(list) {
     setSavingId(list.id);
     try {
@@ -77,6 +134,8 @@ export default function Lists() {
           name: list.name,
           slogan: list.slogan,
           color: list.color,
+          symbol: list.symbol || '',
+          number: list.number ?? null,
           candidates: list.candidates
         }
       });
@@ -153,6 +212,55 @@ export default function Lists() {
                   />
                 </div>
 
+                <div className="form-row">
+                  <div className="field">
+                    <label htmlFor={`list-number-${list.id}`}>Número de lista</label>
+                    <input
+                      id={`list-number-${list.id}`}
+                      className="input"
+                      type="number"
+                      min="1"
+                      max="99"
+                      value={list.number ?? ''}
+                      onChange={(event) => {
+                        const v = event.target.value === '' ? null : Number(event.target.value);
+                        update(index, { number: v });
+                      }}
+                      placeholder={String(index + 1)}
+                    />
+                    <small className="muted">Es el número que verá el alumno en la boleta.</small>
+                  </div>
+                  <div className="field">
+                    <span className="field-label">Símbolo de la lista</span>
+                    <div className="symbol-box">
+                      {list.symbol ? (
+                        <img src={list.symbol} alt="Símbolo de la lista" className="symbol-preview" />
+                      ) : (
+                        <span className="symbol-empty"><ImagePlus size={18} /></span>
+                      )}
+                      <div className="row-wrap">
+                        <label className="btn btn-secondary btn-sm">
+                          <ImagePlus size={15} /> Subir símbolo
+                          <input
+                            type="file"
+                            accept="image/*"
+                            hidden
+                            onChange={(event) => {
+                              handleSymbol(index, event.target.files?.[0]);
+                              event.target.value = '';
+                            }}
+                          />
+                        </label>
+                        {list.symbol && (
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => update(index, { symbol: '' })}>
+                            Quitar
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <div className="field">
                   <span className="field-label">Color de la lista</span>
                   <div className="color-row">
@@ -179,7 +287,35 @@ export default function Lists() {
                   <span className="field-label">Candidatos</span>
                   <div className="candidate-list">
                     {list.candidates.map((candidate, candidateIndex) => (
-                      <div className="candidate-row" key={candidateIndex}>
+                      <div className="candidate-row candidate-row-photo" key={candidateIndex}>
+                        <div className="candidate-photo-cell">
+                          {candidate.photo ? (
+                            <img src={candidate.photo} alt={candidate.name || 'Foto del candidato'} className="candidate-photo-preview" />
+                          ) : (
+                            <span className="candidate-photo-empty"><Camera size={18} /></span>
+                          )}
+                          <label className="btn btn-secondary btn-sm candidate-photo-btn">
+                            <Camera size={14} /> {candidate.photo ? 'Cambiar' : 'Foto'}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              hidden
+                              onChange={(event) => {
+                                handleCandidatePhoto(index, candidateIndex, event.target.files?.[0]);
+                                event.target.value = '';
+                              }}
+                            />
+                          </label>
+                          {candidate.photo && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => updateCandidate(index, candidateIndex, { photo: '' })}
+                            >
+                              Quitar
+                            </button>
+                          )}
+                        </div>
                         <input
                           className="input"
                           value={candidate.role}

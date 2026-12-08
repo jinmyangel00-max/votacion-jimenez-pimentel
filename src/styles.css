@@ -694,6 +694,14 @@ input, select, textarea { font-family: inherit; }
 .color-custom input { position: absolute; inset: -8px; opacity: 0; cursor: pointer; }
 .candidate-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 .candidate-row { display: grid; grid-template-columns: 128px 1fr auto; gap: 8px; align-items: center; }
+.candidate-row-photo { grid-template-columns: 118px 118px 1fr auto; align-items: start; }
+.candidate-photo-cell { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.candidate-photo-preview { width: 92px; height: 92px; object-fit: cover; border-radius: 14px; border: 2px solid var(--line); display: block; }
+.candidate-photo-empty { width: 92px; height: 92px; border-radius: 14px; border: 2px dashed var(--line); display: grid; place-items: center; color: var(--faint); background: #fdfbf5; }
+.candidate-photo-btn { align-self: stretch; justify-content: center; }
+.symbol-box { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.symbol-preview { height: 52px; width: auto; max-width: 130px; object-fit: contain; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 4px; }
+.symbol-empty { width: 64px; height: 52px; border-radius: 10px; border: 2px dashed var(--line); display: grid; place-items: center; color: var(--faint); background: #fdfbf5; }
 .list-editor-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding-top: 14px; border-top: 1px solid var(--line-soft);

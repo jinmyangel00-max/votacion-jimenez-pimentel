@@ -15,7 +15,6 @@ import {
 import { api, firstName, formatDateTime, gradeText, initials } from '../api.js';
 import InstitutionLogo from '../components/InstitutionLogo.jsx';
 import Confetti from '../components/Confetti.jsx';
-import DniKeypad from '../components/DniKeypad.jsx';
 import { useTerminalSound, useClock } from '../components/terminalFX.js';
 import '../future.css';
 
@@ -127,22 +126,6 @@ export default function VoterPage() {
     const rect = el.getBoundingClientRect();
     el.style.setProperty('--mx', `${((event.clientX - rect.left) / rect.width) * 100}%`);
     el.style.setProperty('--my', `${((event.clientY - rect.top) / rect.height) * 100}%`);
-  }
-
-  function pressKey(key) {
-    if (busy) return;
-    setDoc((current) => (current + key).slice(0, 12));
-    setError('');
-    setErrorCode('');
-    beep(880 + Number(key) * 40);
-  }
-
-  function pressDelete() {
-    if (busy) return;
-    setDoc((current) => current.slice(0, -1));
-    setError('');
-    setErrorCode('');
-    beep(520);
   }
 
   async function handleIdentify(event) {
@@ -324,7 +307,6 @@ export default function VoterPage() {
                   <span>Identidad encontrada: <strong>{student.name}</strong></span>
                 </div>
               )}
-              <DniKeypad onKey={pressKey} onDelete={pressDelete} onSubmit={() => handleIdentify()} disabled={busy} />
               <button type="submit" className="future-btn" disabled={busy || !doc.trim()} style={{ marginTop: 18 }}>
                 {busy ? 'Verificando…' : <><Fingerprint size={18} /> Buscar mi nombre <ArrowRight size={18} /></>}
               </button>
@@ -464,9 +446,26 @@ export default function VoterPage() {
                     event.currentTarget.style.setProperty('--my', `${((event.clientY - rect.top) / rect.height) * 100}%`);
                   }}
                 >
-                  <span className="future-num">{index + 1}</span>
+                  <span className="future-photo">
+                    {mayor?.photo ? (
+                      <img src={mayor.photo} alt={mayor.name || 'Candidato'} />
+                    ) : (
+                      <span className="future-photo-fallback" style={{ background: list.color }}>
+                        {initials(mayor?.name || list.name)}
+                      </span>
+                    )}
+                    <span className="future-photo-num" style={{ background: list.color }}>{list.number ?? index + 1}</span>
+                  </span>
                   <span className="future-info">
                     <b>{list.name}</b>
+                    <span className="future-badges">
+                      <span className="future-badge-num" style={{ background: list.color }}>N.º {list.number ?? index + 1}</span>
+                    </span>
+                    {list.symbol && (
+                      <span className="future-symbol">
+                        <img src={list.symbol} alt="Símbolo de la lista" />
+                      </span>
+                    )}
                     {list.slogan && <span className="slogan">“{list.slogan}”</span>}
                     <span className="cands">
                       {mayor?.name && (
@@ -522,7 +521,26 @@ export default function VoterPage() {
           {selected && (
             <div className="future-review" style={{ '--list-color': selected.color }}>
               <span className="future-grade">Tu elección</span>
-              <h2>{selected.name}</h2>
+              <div className="future-review-head">
+                {(() => {
+                  const mayorSel = selected.candidates.find((c) => /alcalde/i.test(c.role) && !/vice/i.test(c.role)) || selected.candidates.find((c) => c.name);
+                  return mayorSel?.photo ? (
+                    <span className="future-review-photo">
+                      <img src={mayorSel.photo} alt={mayorSel.name || 'Candidato'} />
+                      <span className="future-photo-num" style={{ background: selected.color }}>{selected.number ?? ''}</span>
+                    </span>
+                  ) : null;
+                })()}
+                <div>
+                  <h2>{selected.name}</h2>
+                  <span className="future-badge-num" style={{ background: selected.color }}>N.º {selected.number ?? ''}</span>
+                  {selected.symbol && (
+                    <span className="future-symbol" style={{ marginTop: 8 }}>
+                      <img src={selected.symbol} alt="Símbolo de la lista" />
+                    </span>
+                  )}
+                </div>
+              </div>
               {selected.slogan && <p style={{ color: '#9fd8c8', fontStyle: 'italic' }}>“{selected.slogan}”</p>}
               <ul>
                 {selected.candidates

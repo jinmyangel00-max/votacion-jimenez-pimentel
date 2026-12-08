@@ -140,11 +140,13 @@ route('get', '/api/config', async (req, res) => {
 
 route('get', '/api/lists', async (req, res) => {
   if (!assertOpen(res)) return;
-  const lists = getState().lists.map(({ id, name, slogan, color, candidates }) => ({
+  const lists = getState().lists.map(({ id, name, slogan, color, symbol, number, candidates }) => ({
     id,
     name,
     slogan,
     color,
+    symbol: symbol || '',
+    number: number || null,
     candidates
   }));
   res.json({ ok: true, lists });
@@ -567,17 +569,30 @@ route('put', '/api/admin/lists/:id', requireAdmin, async (req, res) => {
   if (!name) return fail(res, 400, 'NAME_REQUIRED', 'El nombre de la lista es obligatorio.');
   const color = /^#[0-9a-fA-F]{6}$/.test(String(req.body?.color)) ? req.body.color : list.color;
   const slogan = String(req.body?.slogan || '').trim().slice(0, 160);
+  const symbolRaw = String(req.body?.symbol || '').trim().slice(0, 60);
+  const symbol = symbolRaw.startsWith('data:image/') && symbolRaw.length <= 1_800_000 ? symbolRaw : '';
+  const num = Number(req.body?.number);
+  const number = Number.isInteger(num) && num >= 1 && num <= 99 ? num : null;
   const candidates = Array.isArray(req.body?.candidates)
     ? req.body.candidates
         .slice(0, 10)
-        .map((c) => ({ role: String(c?.role || '').trim().slice(0, 60), name: String(c?.name || '').trim().slice(0, 80) }))
-        .filter((c) => c.role || c.name)
+        .map((c) => {
+          const photoRaw = String(c?.photo || '');
+          return {
+            role: String(c?.role || '').trim().slice(0, 60),
+            name: String(c?.name || '').trim().slice(0, 80),
+            photo: photoRaw.startsWith('data:image/') && photoRaw.length <= 1_800_000 ? photoRaw : ''
+          };
+        })
+        .filter((c) => c.role || c.name || c.photo)
     : list.candidates;
   await commit((s) => {
     const target = s.lists.find((l) => l.id === list.id);
     target.name = name.slice(0, 60);
     target.slogan = slogan;
     target.color = color;
+    target.symbol = symbol;
+    target.number = number;
     target.candidates = candidates;
   });
   res.json({ ok: true });
