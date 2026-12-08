@@ -198,11 +198,22 @@ export function parseStudentsWorkbook(buffer) {
   };
 }
 
+/* Plantilla oficial en el FORMATO DEL COLEGIO: dni,nombre,grado,seccion (CSV con BOM para Excel). */
+export function buildTemplateCsv() {
+  const lines = [
+    'dni,nombre,grado,seccion',
+    '91628725,AARON JIREH TAPULLIMA MARTINEZ,PRIMERO,B',
+    '90777114,ABNER GAEL MARINA PAREDES,SEGUNDO,A',
+    '12456789,NOMBRE APELLIDO ALUMNO,QUINTO,C'
+  ];
+  return `\uFEFF${lines.join('\r\n')}\r\n`;
+}
+
 export function buildTemplateWorkbook() {
   const data = [
     ['dni', 'nombre', 'grado', 'seccion'],
-    ['12345678', 'MARIA FERNANDA LOPEZ RUIZ', 'PRIMERO', 'A'],
-    ['87654321', 'JOSE CARLOS RAMIREZ DIAZ', 'QUINTO', 'B']
+    ['91628725', 'AARON JIREH TAPULLIMA MARTINEZ', 'PRIMERO', 'B'],
+    ['90777114', 'ABNER GAEL MARINA PAREDES', 'SEGUNDO', 'A']
   ];
   const sheet = XLSX.utils.aoa_to_sheet(data);
   sheet['!cols'] = [{ wch: 14 }, { wch: 38 }, { wch: 12 }, { wch: 10 }];

@@ -185,11 +185,15 @@ function ImportModal({ open, onClose, onImported }) {
     if (!open) return;
     setPreview(null);
     setFileName('');
-    setMode('merge');
     setError('');
     setBusy(false);
     setDragging(false);
   }, [open]);
+
+  /* Si ya hay estudiantes cargados, el modo por defecto es REEMPLAZAR (subir otro padrón). */
+  useEffect(() => {
+    if (preview) setMode(preview.alreadyExists > 0 && !preview.hasVotes ? 'replace' : 'merge');
+  }, [preview]);
 
   async function handleFile(file) {
     if (!file) return;
@@ -240,8 +244,8 @@ function ImportModal({ open, onClose, onImported }) {
     <Modal
       open={open}
       onClose={busy ? () => {} : onClose}
-      title="Importar estudiantes desde Excel"
-      subtitle="Sube el padrón del colegio y revisa la vista previa antes de confirmar."
+      title="Subir padrón de estudiantes"
+      subtitle="Formato del colegio: dni, nombre, grado, seccion (.csv o Excel). Revisa la vista previa antes de confirmar."
       size="lg"
       footer={
         <>
@@ -284,8 +288,8 @@ function ImportModal({ open, onClose, onImported }) {
                 onChange={(event) => handleFile(event.target.files?.[0])}
               />
               {busy ? <Spinner size={26} /> : <FileSpreadsheet size={30} />}
-              <strong>{busy ? 'Leyendo archivo…' : 'Arrastra tu Excel aquí'}</strong>
-              <span>o haz clic para buscar el archivo · .xlsx, .xls o .csv</span>
+              <strong>{busy ? 'Leyendo archivo…' : 'Arrastra tu padrón aquí (CSV)'}</strong>
+              <span>o haz clic para buscar el archivo · dni,nombre,grado,seccion</span>
             </label>
             <div className="import-help">
               <Info size={16} />
@@ -450,6 +454,7 @@ export default function Students() {
   const [error, setError] = useState('');
   const [editor, setEditor] = useState({ open: false, student: null });
   const [importOpen, setImportOpen] = useState(false);
+  const [deleteAllOpen, setDeleteAllOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [resetTarget, setResetTarget] = useState(null);
   const [busyAction, setBusyAction] = useState(false);
@@ -525,6 +530,20 @@ export default function Students() {
     }
   }
 
+  async function confirmDeleteAll() {
+    setBusyAction(true);
+    try {
+      const result = await api('/admin/students', { method: 'DELETE', body: { confirm: 'ELIMINAR' } });
+      toast.success('Padrón borrado', `${formatNumber(result.count)} estudiantes eliminados. Sube el padrón nuevo cuando quieras.`);
+      setDeleteAllOpen(false);
+      setPage(1);
+    } catch (err) {
+      toast.error('No se pudo borrar el padrón', err.message);
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
   function handleImported(result) {
     toast.success(
       'Importación completada',
@@ -549,7 +568,10 @@ export default function Students() {
             <Download size={15} /> Exportar
           </a>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setImportOpen(true)}>
-            <Upload size={15} /> Importar Excel
+            <Upload size={15} /> Subir padrón
+          </button>
+          <button type="button" className="btn btn-danger btn-sm" onClick={() => setDeleteAllOpen(true)}>
+            <Trash2 size={15} /> Borrar padrón
           </button>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditor({ open: true, student: null })}>
             <Plus size={15} /> Agregar
@@ -752,6 +774,26 @@ export default function Students() {
         <p>
           ¿Eliminar a <strong>{deleteTarget?.name}</strong> del padrón? Esta acción no se puede deshacer.
         </p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={deleteAllOpen}
+        onClose={() => setDeleteAllOpen(false)}
+        onConfirm={confirmDeleteAll}
+        title="Borrar todo el padrón"
+        confirmLabel="Borrar padrón"
+        tone="danger"
+        requireText="ELIMINAR"
+        busy={busyAction}
+      >
+        <p>
+          Se eliminarán <strong>todos los estudiantes</strong> del padrón actual. Podrás subir un padrón nuevo
+          inmediatamente después con «Subir padrón».
+        </p>
+        <Notice tone="warning">
+          Si ya hay votos registrados, el sistema no permitirá borrar el padrón: primero reinicia la votación
+          desde Configuración → Zona de riesgo.
+        </Notice>
       </ConfirmDialog>
 
       <ConfirmDialog

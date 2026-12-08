@@ -28,6 +28,7 @@ import { buildOverview, buildResults } from './stats.js';
 import {
   parseStudentsWorkbook,
   buildTemplateWorkbook,
+  buildTemplateCsv,
   buildStudentsExport,
   buildResultsExport,
   buildResultsCsv,
@@ -540,10 +541,9 @@ route('post', '/api/admin/students/import/commit', requireAdmin, async (req, res
 });
 
 route('get', '/api/admin/students/template', requireAdmin, async (req, res) => {
-  const buffer = buildTemplateWorkbook();
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', 'attachment; filename="plantilla-estudiantes.xlsx"');
-  res.send(buffer);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="padron.csv"');
+  res.send(buildTemplateCsv());
 });
 
 route('get', '/api/admin/students/export', requireAdmin, async (req, res) => {
