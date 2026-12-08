@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getState, commit, ready, newId, DATA_DIR } from '../server/store.js';
+import { getState, commit, ready, newId, DATA_DIR, hasSupabaseConfig } from '../server/store.js';
 import { parseStudentsWorkbook } from '../server/excel.js';
 
 /**
  * Carga un padrón real (CSV/Excel) reemplazando los estudiantes actuales.
  * Uso: node scripts/load-padron.js <archivo.csv|.xlsx> [--force]
  * - Si ya hay votos registrados, exige --force.
- * - Guarda un respaldo del election.json anterior en data/.
+ * - Solo actúa sobre la fuente activa: Supabase si hay claves, si no el JSON local
+ *   (en modo local guarda un respaldo previo en data/).
  * - Reinicia la elección a "preparación" y las listas a valores neutros.
  */
 
@@ -31,8 +32,11 @@ if (parsed.rows.length === 0) {
   process.exit(1);
 }
 
-const backupName = `election-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
-fs.copyFileSync(path.join(DATA_DIR, 'election.json'), path.join(DATA_DIR, backupName));
+let backupName = null;
+if (!hasSupabaseConfig) {
+  backupName = `election-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+  fs.copyFileSync(path.join(DATA_DIR, 'election.json'), path.join(DATA_DIR, backupName));
+}
 
 const blankCandidates = () => [
   { role: 'Alcalde', name: '' },
@@ -65,5 +69,9 @@ const byGrade = {};
 for (const row of parsed.rows) byGrade[row.grade] = (byGrade[row.grade] || 0) + 1;
 console.log(`Padrón cargado: ${parsed.rows.length} estudiantes (errores: ${parsed.errors}, duplicados: ${parsed.duplicates}).`);
 console.log('Por grado:', byGrade);
-console.log(`Respaldo anterior: data/${backupName}`);
+console.log(
+  hasSupabaseConfig
+    ? 'Fuente activa: Supabase (sin respaldo local; la BD es la fuente de verdad).'
+    : `Respaldo anterior: data/${backupName}`
+);
 console.log('Elección reiniciada a “preparación”. Configura las listas en el panel y luego abre la votación.');

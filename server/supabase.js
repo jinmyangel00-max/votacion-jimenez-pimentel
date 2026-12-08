@@ -184,9 +184,10 @@ export async function syncStateToSupabase(before, after) {
       created_at: student.createdAt || new Date().toISOString()
     });
   }
-  await upsertInChunks('students', studentRows, { onConflict: 'id' });
+  // Borrar ANTES de insertar: un padrón nuevo puede reusar DNIs ya ocupados por filas viejas.
   const removedStudents = (before?.students || []).filter((s) => !after.students.some((x) => x.id === s.id)).map((s) => s.id);
   await deleteByIds('students', removedStudents);
+  await upsertInChunks('students', studentRows, { onConflict: 'id' });
 
   // Votos
   const beforeVotes = new Map((before?.votes || []).map((v) => [v.id, v]));
@@ -201,9 +202,10 @@ export async function syncStateToSupabase(before, after) {
       receipt: vote.receipt
     });
   }
-  await upsertInChunks('votes', voteRows, { onConflict: 'id' });
+  // Votos: borrar primero (reset) e insertar después (voto nuevo).
   const removedVotes = (before?.votes || []).filter((v) => !after.votes.some((x) => x.id === v.id)).map((v) => v.id);
   await deleteByIds('votes', removedVotes);
+  await upsertInChunks('votes', voteRows, { onConflict: 'id' });
 }
 
 export function isUniqueViolation(error) {
