@@ -54,12 +54,26 @@ try {
   execFileSync('git', ['remote', 'add', 'origin', cleanUrl], { cwd: CWD, stdio: 'pipe' });
 }
 
-const push = spawnSync('git', ['push', authedUrl, 'HEAD:main'], { cwd: CWD, encoding: 'utf8' });
-const output = `${push.stdout || ''}${push.stderr || ''}`.split(token).join('[token]');
-process.stdout.write(output);
-if (push.status !== 0) {
-  console.error(`La subida falló (código ${push.status}).`);
-  process.exit(1);
+function git(args) {
+  const res = spawnSync('git', args, { cwd: CWD, encoding: 'utf8' });
+  const out = `${res.stdout || ''}${res.stderr || ''}`.split(token).join('[token]');
+  if (out.trim()) process.stdout.write(out);
+  return res.status;
+}
+
+if (git(['push', authedUrl, 'HEAD:main']) !== 0) {
+  console.log('El repositorio remoto ya tenía contenido: integrando historiales (merge, sin force)...');
+  if (git(['fetch', authedUrl, 'main']) !== 0) process.exit(1);
+  const merge = spawnSync('git', ['merge', '-X', 'ours', '--allow-unrelated-histories', '-m', 'Integrar inicio del repositorio remoto', 'FETCH_HEAD'], { cwd: CWD, encoding: 'utf8' });
+  process.stdout.write(`${merge.stdout || ''}${merge.stderr || ''}`.split(token).join('[token]'));
+  if (merge.status !== 0) {
+    console.error('Conflicto al integrar. Revisa el repo local antes de reintentar.');
+    process.exit(1);
+  }
+  if (git(['push', authedUrl, 'HEAD:main']) !== 0) {
+    console.error('La subida falló tras el merge.');
+    process.exit(1);
+  }
 }
 
 try {
