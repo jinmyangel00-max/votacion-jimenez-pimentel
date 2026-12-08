@@ -124,6 +124,9 @@ input, select, textarea { font-family: inherit; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label, .field-label { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
 .field small { font-size: 12px; }
+.field-error { display: inline-flex; align-items: center; gap: 6px; color: #b32626; font-size: 13px; font-weight: 600; }
+.input-error { border-color: #d64545 !important; box-shadow: 0 0 0 3px rgba(214, 69, 69, .18); }
+.input-error:focus { box-shadow: 0 0 0 3px rgba(214, 69, 69, .28); }
 
 .form-stack { display: flex; flex-direction: column; gap: 16px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

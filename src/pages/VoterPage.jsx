@@ -48,7 +48,7 @@ function ProgressSteps({ step }) {
 
 export default function VoterPage() {
   const [config, setConfig] = useState(null);
-  const [step, setStep] = useState('welcome');
+  const [step, setStep] = useState('identify'); // directo al DNI, sin pantalla previa
   const [doc, setDoc] = useState('');
   const [pin, setPin] = useState('');
   const [student, setStudent] = useState(null);
@@ -56,6 +56,7 @@ export default function VoterPage() {
   const [selectedId, setSelectedId] = useState(null);
   const [receipt, setReceipt] = useState(null);
   const [error, setError] = useState('');
+  const [errorCode, setErrorCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [countdown, setCountdown] = useState(COUNTDOWN_START);
 
@@ -79,7 +80,7 @@ export default function VoterPage() {
   }, [step, loadConfig]);
 
   const reset = useCallback(() => {
-    setStep('welcome');
+    setStep('identify'); // listo para el siguiente alumno (DNI en blanco)
     setDoc('');
     setPin('');
     setStudent(null);
@@ -87,13 +88,14 @@ export default function VoterPage() {
     setSelectedId(null);
     setReceipt(null);
     setError('');
+    setErrorCode('');
     setBusy(false);
     setCountdown(COUNTDOWN_START);
     loadConfig();
   }, [loadConfig]);
 
   useEffect(() => {
-    if (!['pin', 'confirm', 'ballot', 'review'].includes(step)) return undefined;
+    if (!['identify', 'pin', 'confirm', 'ballot', 'review'].includes(step)) return undefined;
     let timer;
     const arm = () => {
       window.clearTimeout(timer);
@@ -123,12 +125,18 @@ export default function VoterPage() {
     if (!doc.trim()) return;
     setBusy(true);
     setError('');
+    setErrorCode('');
     try {
       const data = await api('/vote/identify', { method: 'POST', body: { doc } });
       setStudent(data.student);
       setStep(data.student.requiresPin ? 'pin' : 'confirm');
     } catch (err) {
-      setError(err.message);
+      setErrorCode(err.code || '');
+      setError(
+        err.code === 'STUDENT_NOT_FOUND'
+          ? 'DNI incorrecto. No se encontró a ningún estudiante con ese número. Revisa el documento e inténtalo de nuevo.'
+          : err.message
+      );
     } finally {
       setBusy(false);
     }
@@ -165,13 +173,19 @@ export default function VoterPage() {
   async function submitVote() {
     setBusy(true);
     setError('');
+    setErrorCode('');
     try {
       const data = await api('/vote', { method: 'POST', body: { doc, pin, listId: selectedId } });
       setReceipt(data);
       setCountdown(COUNTDOWN_START);
       setStep('success');
     } catch (err) {
-      setError(err.message);
+      setErrorCode(err.code || '');
+      setError(
+        err.code === 'ALREADY_VOTED'
+          ? 'Este DNI ya registró su voto. Cada estudiante solo puede votar una vez.'
+          : err.message
+      );
     } finally {
       setBusy(false);
     }
@@ -222,32 +236,94 @@ export default function VoterPage() {
     }
 
     if (step === 'identify') {
+      const status = config?.status;
       return (
         <form className="voter-step" onSubmit={handleIdentify}>
-          <button type="button" className="back-link" onClick={reset}>
-            <ArrowLeft size={16} /> Volver
-          </button>
-          <h1>Identifícate</h1>
+          <span className="voter-kicker">Elecciones escolares</span>
+          <h1>Ingresa tu DNI</h1>
           <p className="voter-lede">
-            Ingresa tu número de documento para encontrarte en el padrón electoral.
+            Escribe tu número de documento para buscarte en el padrón. Si el DNI es correcto, aparecerá tu nombre
+            para confirmar.
           </p>
-          <div className="field">
-            <label htmlFor="doc">Documento del estudiante</label>
-            <input
-              id="doc"
-              className="input input-xl"
-              value={doc}
-              onChange={(event) => setDoc(event.target.value)}
-              placeholder="Ej. 70001234"
-              autoFocus
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
-          {error && <Notice tone="error">{error}</Notice>}
-          <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy || !doc.trim()}>
-            {busy ? <Spinner size={18} /> : <ArrowRight size={18} />} Continuar
-          </button>
+          {status === 'closed' ? (
+            <>
+              <Notice tone="info">
+                La votación ha finalizado.
+                <div style={{ marginTop: 8 }}>
+                  <Link className="btn btn-secondary btn-sm" to="/resultados">
+                    Ver resultados oficiales
+                  </Link>
+                </div>
+              </Notice>
+              <div className="voter-meta">
+                <span><ShieldCheck size={15} /> Voto secreto</span>
+                <span><Check size={15} /> Un voto por estudiante</span>
+              </div>
+            </>
+          ) : status === 'setup' ? (
+            <>
+              <Notice tone="warning">
+                La votación aún no ha sido habilitada por el comité electoral.
+              </Notice>
+              <div className="voter-meta">
+                <span><ShieldCheck size={15} /> Voto secreto</span>
+                <span><Check size={15} /> Un voto por estudiante</span>
+              </div>
+            </>
+          ) : status === 'error' ? (
+            <>
+              <Notice tone="warning">
+                No se pudo conectar con el servidor de votación. Avisa al responsable de mesa.
+              </Notice>
+              <div className="voter-meta">
+                <span><ShieldCheck size={15} /> Voto secreto</span>
+                <span><Check size={15} /> Un voto por estudiante</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="field">
+                <label htmlFor="doc">DNI del estudiante</label>
+                <input
+                  id="doc"
+                  className={`input input-xl ${errorCode === 'STUDENT_NOT_FOUND' ? 'input-error' : ''}`}
+                  value={doc}
+                  onChange={(event) => {
+                    setDoc(event.target.value.replace(/[^\dA-Za-z-]/g, ''));
+                    setError('');
+                    setErrorCode('');
+                  }}
+                  placeholder="Ej. 91628725"
+                  autoFocus
+                  autoComplete="off"
+                  spellCheck={false}
+                  inputMode="numeric"
+                  aria-invalid={errorCode === 'STUDENT_NOT_FOUND'}
+                />
+                {errorCode === 'STUDENT_NOT_FOUND' && (
+                  <span className="field-error"><AlertCircle size={15} /> DNI incorrecto, inténtalo de nuevo</span>
+                )}
+              </div>
+              {error && (
+                <Notice tone="error">
+                  <strong>DNI incorrecto</strong>
+                  {errorCode === 'STUDENT_NOT_FOUND' ? (
+                    <span>No se encontró a ningún estudiante con ese número en el padrón. Revisa bien tu DNI e inténtalo de nuevo; si el problema continúa, acércate a la mesa de control.</span>
+                  ) : (
+                    <span>{error}</span>
+                  )}
+                </Notice>
+              )}
+              <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy || !doc.trim()}>
+                {busy ? <Spinner size={18} /> : <ArrowRight size={18} />} Buscar mi nombre
+              </button>
+              <div className="voter-meta">
+                <span><ShieldCheck size={15} /> Voto secreto</span>
+                <span><Check size={15} /> Un voto por estudiante</span>
+                <span><Clock size={15} /> Toma menos de 1 minuto</span>
+              </div>
+            </>
+          )}
         </form>
       );
     }
@@ -459,7 +535,8 @@ export default function VoterPage() {
             <small>{receipt?.at ? formatDateTime(receipt.at) : ''}</small>
           </div>
           <p className="muted small">
-            Guarda o fotografía este comprobante. La pantalla se reiniciará en {countdown} s.
+            Guarda o fotografía este comprobante. En {countdown} s la pantalla volverá automáticamente a pedir el
+            DNI del siguiente estudiante.
           </p>
           <div className="countdown-bar">
             <span style={{ width: `${(countdown / COUNTDOWN_START) * 100}%` }} />
