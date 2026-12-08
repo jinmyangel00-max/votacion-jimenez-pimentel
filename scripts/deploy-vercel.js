@@ -1,12 +1,16 @@
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
- * Despliega el proyecto en Vercel vía API:
- *  1) crea/obtiene el proyecto vinculado a tu repo de GitHub,
- *  2) sube las variables de entorno (Supabase + secreto de sesión),
- *  3) dispara la compilación y espera a que esté READY.
- * Requiere: VERCEL_TOKEN (token personal), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+ * Despliega en Vercel vía API subiendo los archivos compilados (dist + api + server),
+ * sin depender del contrato de despliegue desde Git. Pasos:
+ *  1) crea/obtiene el proyecto y sus variables (Supabase + secreto de sesión),
+ *  2) compila el frontend,
+ *  3) sube los archivos y crea el despliegue de producción.
+ * Requiere: VERCEL_TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
  * Nunca imprime valores secretos.
  */
 
@@ -19,12 +23,12 @@ if (!token || !supabaseUrl || !supabaseKey) {
 }
 
 const API = 'https://api.vercel.com';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PROJECT_NAME = 'votacion-jimenez-pimentel';
 const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-const REPO = 'jinmyangel00-max/votacion-jimenez-pimentel';
-const PROJECT_NAME = `votacion-jimenez-pimentel`;
 
-async function api(path, options = {}) {
-  const res = await fetch(`${API}${path}`, { headers, ...options });
+async function api(pathName, options = {}) {
+  const res = await fetch(`${API}${pathName}`, { headers, ...options });
   const text = await res.text();
   let data = {};
   try { data = JSON.parse(text); } catch { data = { raw: text }; }
@@ -42,11 +46,7 @@ let project = (await api(`/v9/projects/${PROJECT_NAME}`)).data;
 if (!project?.id) {
   const created = await api('/v10/projects', {
     method: 'POST',
-    body: JSON.stringify({
-      name: PROJECT_NAME,
-      framework: 'vite',
-      gitRepository: { type: 'github', repo: REPO }
-    })
+    body: JSON.stringify({ name: PROJECT_NAME, framework: 'vite' })
   });
   project = created.data;
   if (!project?.id) {
@@ -90,8 +90,9 @@ for (const item of wanted) {
   }
 }
 
+console.log('Compilando el frontend…');
 const build = spawnSync('npm', ['run', 'build'], {
-  cwd: '/root/chat/votacion-jimenez-pimentel',
+  cwd: ROOT,
   env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' },
   encoding: 'utf8',
   timeout: 300000
@@ -103,24 +104,49 @@ if (build.status !== 0) {
   process.exit(1);
 }
 
-const owner = REPO.split('/')[0];
-const repoName = REPO.split('/')[1];
-let repoId = project.link?.repoId;
-if (!repoId) {
-  const gh = await api(`/v1/integrations/github/repos/${owner}/${repoName}`);
-  repoId = gh.data?.id;
-}
-if (!repoId) {
-  console.error('No se pudo obtener el repoId de GitHub desde Vercel.');
-  process.exit(1);
+function collectFiles(dir, base) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    const rel = path.relative(base, full).split(path.sep).join('/');
+    if (entry.isDirectory()) out.push(...collectFiles(full, base));
+    else if (entry.isFile()) out.push({ file: rel, path: full });
+  }
+  return out;
 }
 
-const deploy = await api(`/v13/deployments/${projectId}?forceNew=1&skipAutoDetectionConfirmation=1`, {
+const files = [
+  ...collectFiles(path.join(ROOT, 'dist'), ROOT),
+  ...collectFiles(path.join(ROOT, 'api'), ROOT),
+  ...collectFiles(path.join(ROOT, 'server'), ROOT),
+  { file: 'vercel.json', path: path.join(ROOT, 'vercel.json') },
+  { file: 'package.json', path: path.join(ROOT, 'package.json') }
+];
+console.log(`Subiendo ${files.length} archivos a Vercel…`);
+
+const uploadPayload = [];
+for (const item of files) {
+  const content = fs.readFileSync(item.path);
+  const sha = crypto.createHash('sha1').update(content).digest('hex');
+  const up = await fetch(`${API}/v2/now/files`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'x-vercel-digest': sha },
+    body: content
+  });
+  if (up.status >= 400) {
+    console.error(`Error al subir ${item.file}:`, up.status, (await up.text()).slice(0, 200));
+    process.exit(1);
+  }
+  uploadPayload.push({ file: item.file, sha, size: content.length });
+}
+
+const deploy = await api('/v13/deployments?skipAutoDetectionConfirmation=1', {
   method: 'POST',
   body: JSON.stringify({
     name: PROJECT_NAME,
+    projectId,
     target: 'production',
-    gitSource: { type: 'github', repoId, ref: 'main' }
+    files: uploadPayload.map((f) => ({ file: f.file, sha: f.sha }))
   })
 });
 if (deploy.status >= 400 || !deploy.data?.id) {
@@ -135,12 +161,12 @@ for (let i = 0; i < 60; i += 1) {
   const state = check.data?.readyState || check.data?.status;
   console.log(`  estado: ${state}`);
   if (state === 'READY') {
-    console.log('DEPLOY_URL=' + (deploy.data.url || check.data.url || ''));
+    console.log('DEPLOY_URL=' + (check.data.url || deploy.data.url || ''));
     console.log('Despliegue listo en Vercel.');
     process.exit(0);
   }
   if (state === 'ERROR' || state === 'CANCELED') {
-    console.error('El despliegue falló en Vercel. Revisa el panel del proyecto.');
+    console.error('El despliegue falló en Vercel. Revisa los logs del proyecto.');
     process.exit(1);
   }
 }
