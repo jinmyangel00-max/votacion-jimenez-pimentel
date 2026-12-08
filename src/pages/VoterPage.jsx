@@ -16,6 +16,8 @@ import {
 import { api, firstName, formatDateTime, gradeText, initials } from '../api.js';
 import InstitutionLogo from '../components/InstitutionLogo.jsx';
 import Confetti from '../components/Confetti.jsx';
+import CrestBackdrop from '../components/CrestBackdrop.jsx';
+import ShineCard from '../components/ShineCard.jsx';
 import Notice from '../components/Notice.jsx';
 import Spinner from '../components/Spinner.jsx';
 
@@ -383,11 +385,11 @@ export default function VoterPage() {
           </button>
           <h1>¿Eres tú?</h1>
           <p className="voter-lede">Verifica que tus datos sean correctos antes de recibir tu boleta.</p>
-          <div className="identity-card">
+          <ShineCard tilt={3} className="identity-card anim-pop">
             <span className="avatar avatar-lg">{initials(student?.name)}</span>
             <strong>{student?.name}</strong>
             <span className="badge badge-neutral">{gradeText(student)}</span>
-          </div>
+          </ShineCard>
           {error && <Notice tone="error">{error}</Notice>}
           <div className="voter-actions">
             <button type="button" className="btn btn-secondary btn-lg" onClick={reset}>
@@ -431,7 +433,7 @@ export default function VoterPage() {
                   role="radio"
                   aria-checked={isSelected}
                   className={`ballot-option ${isSelected ? 'is-selected' : ''}`}
-                  style={{ '--list-color': list.color }}
+                  style={{ '--list-color': list.color, '--idx': index }}
                   onClick={() => setSelectedId(list.id)}
                 >
                   <span className="ballot-initial" style={{ background: list.color }}>
@@ -486,7 +488,7 @@ export default function VoterPage() {
           <h1>Confirma tu voto</h1>
           <p className="voter-lede">Revisa tu elección. Una vez emitida, no podrás modificarla.</p>
           {selected && (
-            <div className="review-card" style={{ '--list-color': selected.color }}>
+            <ShineCard tilt={2} className="review-card anim-pop" style={{ '--list-color': selected.color }}>
               <span className="badge badge-gold">Tu elección</span>
               <h2>{selected.name}</h2>
               {selected.slogan && <p className="muted">“{selected.slogan}”</p>}
@@ -500,7 +502,7 @@ export default function VoterPage() {
                     </li>
                   ))}
               </ul>
-            </div>
+            </ShineCard>
           )}
           <Notice tone="warning">
             Tu voto es secreto y definitivo. Asegúrate de que la lista elegida sea la correcta.
@@ -553,21 +555,24 @@ export default function VoterPage() {
 
   return (
     <div className="voter-stage">
+      <CrestBackdrop variant="light" />
       <div className="voter-orb voter-orb-a" />
       <div className="voter-orb voter-orb-b" />
       <div className="voter-shell">
-        <header className="voter-brand">
-          <InstitutionLogo logo={config?.logo} size={46} />
+        <header className="voter-brand anim-rise">
+          <span className="crest-ring crest-float">
+            <InstitutionLogo logo={config?.logo} size={46} />
+          </span>
           <div>
             <strong>{config?.institutionName || 'I.E. Jiménez Pimentel'}</strong>
             <span>Elecciones escolares</span>
           </div>
           <ShieldCheck size={20} className="voter-brand-shield" />
         </header>
-        <main className="voter-card">
+        <ShineCard as="main" tilt={1.2} className="voter-card anim-rise anim-rise-1">
           <ProgressSteps step={step} />
           {renderContent()}
-        </main>
+        </ShineCard>
         <footer className="voter-footer">
           <span>Sistema de votación estudiantil</span>
           <span>·</span>

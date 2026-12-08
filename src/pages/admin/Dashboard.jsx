@@ -19,14 +19,17 @@ import { useToast } from '../../components/Toast.jsx';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import StatusPill from '../../components/StatusPill.jsx';
 import Spinner from '../../components/Spinner.jsx';
+import AnimatedNumber from '../../components/AnimatedNumber.jsx';
 
-function Kpi({ icon, label, value, hint, tone = 'primary', ring }) {
+function Kpi({ icon, label, value, numeric, hint, tone = 'primary', ring, index = 0 }) {
   return (
-    <div className="kpi">
+    <div className="kpi" style={{ '--idx': index }}>
       <span className={`kpi-icon kpi-icon-${tone}`}>{icon}</span>
       <div className="kpi-copy">
         <span className="kpi-label">{label}</span>
-        <strong className="kpi-value">{value}</strong>
+        <strong className="kpi-value">
+          {numeric !== undefined ? <AnimatedNumber value={numeric} /> : value}
+        </strong>
         {hint && <span className="kpi-hint">{hint}</span>}
       </div>
       {ring !== undefined && (
@@ -211,26 +214,30 @@ export default function Dashboard() {
 
       <div className="kpi-grid">
         <Kpi
+          index={0}
           icon={<Users size={20} />}
           label="Estudiantes habilitados"
-          value={formatNumber(data.totalStudents)}
+          numeric={data.totalStudents}
           hint="Padrón electoral"
         />
         <Kpi
+          index={1}
           icon={<Vote size={20} />}
           label="Votos emitidos"
-          value={formatNumber(data.totalVotes)}
+          numeric={data.totalVotes}
           hint={data.lastVoteAt ? `Último voto ${relativeTime(data.lastVoteAt)}` : 'Sin votos aún'}
           tone="gold"
         />
         <Kpi
+          index={2}
           icon={<Activity size={20} />}
           label="Faltan votar"
-          value={formatNumber(data.remaining)}
+          numeric={data.remaining}
           hint="Estudiantes pendientes"
           tone="info"
         />
         <Kpi
+          index={3}
           icon={<TrendingUp size={20} />}
           label="Participación"
           value={formatPct(data.participation)}

@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Clock, Trophy, Users, Vote, TrendingUp } from 'lucide-react';
 import { api, formatDateTime, formatNumber, formatPct } from '../api.js';
 import InstitutionLogo from '../components/InstitutionLogo.jsx';
+import CrestBackdrop from '../components/CrestBackdrop.jsx';
+import AnimatedNumber from '../components/AnimatedNumber.jsx';
 import Confetti from '../components/Confetti.jsx';
 import Spinner from '../components/Spinner.jsx';
 
@@ -148,9 +150,12 @@ export default function PublicResultsPage() {
 
   return (
     <div className="public-stage">
+      <CrestBackdrop variant="dark" />
       <div className="public-glow" aria-hidden="true" />
-      <header className="public-head">
-        <InstitutionLogo logo={config?.logo} size={54} />
+      <header className="public-head anim-rise">
+        <span className="crest-ring crest-float">
+          <InstitutionLogo logo={config?.logo} size={54} />
+        </span>
         <div className="public-head-text">
           <strong>{config?.institutionName || 'I.E. Jiménez Pimentel'}</strong>
           <span>{config?.electionName || 'Elecciones de Alcalde Escolar'}</span>

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { api } from '../../api.js';
 import InstitutionLogo from '../../components/InstitutionLogo.jsx';
+import CrestBackdrop from '../../components/CrestBackdrop.jsx';
+import ShineCard from '../../components/ShineCard.jsx';
 import Notice from '../../components/Notice.jsx';
 import Spinner from '../../components/Spinner.jsx';
 
@@ -28,9 +30,12 @@ export default function AdminLogin({ onLogin, config }) {
 
   return (
     <div className="login-page">
+      <CrestBackdrop variant="dark" />
       <aside className="login-brand">
-        <div className="login-brand-top">
-          <InstitutionLogo logo={config?.logo} size={62} />
+        <div className="login-brand-top anim-rise">
+          <span className="crest-ring crest-float">
+            <InstitutionLogo logo={config?.logo} size={62} />
+          </span>
           <div>
             <strong>{config?.institutionName || 'I.E. Jiménez Pimentel'}</strong>
             <span>Elecciones escolares</span>
@@ -41,8 +46,8 @@ export default function AdminLogin({ onLogin, config }) {
           <h1>Una elección clara, ordenada y confiable.</h1>
           <p>Votación, padrón y resultados en un solo lugar, con seguimiento en tiempo real.</p>
           <ul className="login-points">
-            <li><ShieldCheck size={16} /> Un voto por estudiante</li>
-            <li><LockKeyhole size={16} /> Acceso reservado al comité electoral</li>
+            <li style={{ '--idx': 0 }}><ShieldCheck size={16} /> Un voto por estudiante</li>
+            <li style={{ '--idx': 1 }}><LockKeyhole size={16} /> Acceso reservado al comité electoral</li>
           </ul>
         </div>
         <footer className="login-brand-foot">
@@ -52,7 +57,7 @@ export default function AdminLogin({ onLogin, config }) {
       </aside>
 
       <main className="login-main">
-        <form className="login-card" onSubmit={submit}>
+        <ShineCard as="form" tilt={1.5} className="login-card anim-rise anim-rise-2" onSubmit={submit}>
           <span className="badge badge-neutral">
             <ShieldCheck size={13} /> Acceso restringido
           </span>
@@ -90,7 +95,7 @@ export default function AdminLogin({ onLogin, config }) {
           <small className="muted login-hint">
             Solo el comité electoral debe conocer esta contraseña.
           </small>
-        </form>
+        </ShineCard>
       </main>
     </div>
   );
