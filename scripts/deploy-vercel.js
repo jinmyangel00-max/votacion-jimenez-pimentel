@@ -144,7 +144,6 @@ const deploy = await api('/v13/deployments?skipAutoDetectionConfirmation=1', {
   method: 'POST',
   body: JSON.stringify({
     name: PROJECT_NAME,
-    projectId,
     target: 'production',
     files: uploadPayload.map((f) => ({ file: f.file, sha: f.sha }))
   })
